@@ -93,11 +93,12 @@
         color: var(--ac)
         }
 
-        /* মূল কনটেন্টের ঢাকনা (সর্বোচ্চ ১০০০px) */
+        /* মূল কনটেন্টের ঢাকনা: ডেস্কটপে পুরো স্ক্রিনের প্রস্থ */
         .wrap {
-        max-width: 1000px;
+        max-width: none;
+        width: 100%;
         margin: 0 auto;
-        padding: 14px
+        padding: 14px 24px
         }
 
         /* সাধারণ বাটনের স্টাইল */
@@ -250,6 +251,14 @@
             grid-template-columns: 1fr
         }
         }
+
+        /* সেট তৈরি: বামে প্রশ্ন বাছাই (২/৩ কলাম), ডানে নির্বাচিত প্রশ্নের স্থির কলাম */
+        .setgrid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start }
+        .selcol { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto }
+        .lstgrid { display: grid; grid-template-columns: repeat(var(--lc, 3), minmax(0, 1fr)); gap: 8px; align-items: start }
+        .lstgrid > .mu { grid-column: 1 / -1 }
+        @media (max-width: 1200px) { .lstgrid { --lc: 2 !important } }
+        @media (max-width: 800px) { .setgrid { grid-template-columns: 1fr } .selcol { position: static; max-height: none } .lstgrid { --lc: 1 !important } }
 
         /* চিহ্নের প্যালেট */
         .pal {
@@ -508,6 +517,39 @@
         }
         }
 
+        /* প্রিভিউতে প্রশ্নের ডান কোণে ডিলিট (✕) বাটন; প্রিন্টে .no-print দিয়ে লুকানো থাকে */
+        .di {
+        position: relative
+        }
+
+        .di .dx {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 20px;
+        height: 20px;
+        padding: 0;
+        line-height: 18px;
+        font-size: 12px;
+        border: 1px solid #d33;
+        border-radius: 50%;
+        background: #fff;
+        color: #d33;
+        cursor: pointer;
+        opacity: .4;
+        z-index: 2
+        }
+
+        .di:hover .dx,
+        .di .dx:focus {
+        opacity: 1
+        }
+
+        .di .dx:hover {
+        background: #d33;
+        color: #fff
+        }
+
         /* টানার যোগ্য প্রশ্নে grab কার্সার */
         .di {
         cursor: grab
@@ -614,6 +656,14 @@
             margin: 0
         }
 
+        /* ২ কপি মোড: ল্যান্ডস্কেপ A4-এর দুই অর্ধে (A5) একই প্রশ্নপত্র, কেটে দুজনকে দেওয়া যায় */
+        .sheet { position: relative; width: 297mm; height: 209mm; display: grid; grid-template-columns: 1fr 1fr; margin: 12px auto; background: #fff; box-shadow: 0 2px 12px #0004; break-after: page; break-inside: avoid; overflow: hidden }
+        .sheet .pg { margin: 0; box-shadow: none; break-after: auto; break-inside: avoid }
+        .pg.half { width: 148.5mm; min-width: 0; height: 209mm; padding: 7mm }
+        /* ঠিক মাঝখানে কাটার দাগ */
+        .sheet::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: .3mm dashed #888; pointer-events: none }
+        #print .sheet:last-child { break-after: auto }
+
         /* শেষ পাতার পর পেজ ব্রেক নেই */
         #print .pg:last-child {
         break-after: auto
@@ -647,6 +697,11 @@
         box-shadow: none;
         margin: 0;
         break-after: page
+        }
+        /* ২ কপি মোড: প্রতিটি শিট একটি ল্যান্ডস্কেপ পেজ, বাইরে ফাঁক নেই */
+        .sheet {
+        box-shadow: none;
+        margin: 0
         }
         }
     </style>
@@ -1086,7 +1141,9 @@ const O = (k) => cur[k] != null ? cur[k] : {
 // পাতার হেডার (প্রথম পাতায় পূর্ণ শিরোনাম, পরের পাতায় ছোট হেডার)
 const hdr = (p, A) => p ? `<div class=h2>${esc(O("org"))} – ${esc(cur.exam || "")} (পৃষ্ঠা ${bn(p + 1)})${A ? " • উত্তরসহ" : ""}</div>` : `<div class=h1w><div class=sc>${esc(cur.code || "")}</div><div class=h1>${esc(O("org"))}</div></div><div class=h3>${esc(cur.exam || "")}${A ? " <span class=bd>উত্তরসহ</span>" : ""}</div><div class=h4>${esc(O("sub"))}</div><div class=meta><span>সময়: ${esc(cur.time || "")}</span><span>বিষয় কোড: ${esc(O("scode"))}</span><span>${esc(cur.date || "")}</span><span>পূর্ণমান: ${esc(cur.marks || "")}</span></div><div class=sp>${esc(O("note"))}</div>`;
 // একটি A4 পাতার HTML (হেডার ও কলাম)
-const page = (p, cs, f, A, C = 3) => `<div class=pg style="font-size:${f}pt">${hdr(p, A)}<div class=cols>${Array.from({ length: C }, (_, i) => `<div class=col>${cs[i] || ""}</div>`).join("")}</div></div>`;
+const page = (p, cs, f, A, C = 3, half = false) => `<div class="pg${half ? " half" : ""}" style="font-size:${f}pt">${hdr(p, A)}<div class=cols>${Array.from({ length: C }, (_, i) => `<div class=col>${cs[i] || ""}</div>`).join("")}</div></div>`;
+// প্রতি পাতায় কলাম সংখ্যা: ২ কপি মোডে অর্ধেক পাতায় ১ বা ২ কলাম, নইলে ১/২/৩ কলাম
+const effC = () => cur.dual ? (cur.cc == 2 ? 2 : 1) : (cur.cc || 3);
 // পাতার লেআউট হিসাব করে, কোন প্রশ্ন কোন কলামে যাবে ঠিক করে
 async function lay() {
     // ফন্ট লোড শেষ হওয়া পর্যন্ত অপেক্ষা করে
@@ -1107,10 +1164,11 @@ async function lay() {
     );
     // মাপার লুকানো এলাকা, কলাম সংখ্যা ও ফন্ট সাইজ নেয়
     const M = $("#meas");
-    const C = cur.cc || 3;
+    const half = !!cur.dual;
+    const C = effC();
     const f = cur.fs || 10;
     // দুটি ফাঁকা পাতা বসিয়ে কলামের উচ্চতা ও প্রস্থ মাপে
-    M.innerHTML = page(0, [], f, 0, C) + page(1, [], f, 0, C);
+    M.innerHTML = page(0, [], f, 0, C, half) + page(1, [], f, 0, C, half);
     const c1 = M.children[0].querySelector(".col");
     const c2 = M.children[1].querySelector(".col");
     const H = [c1.clientHeight, c2.clientHeight];
@@ -1174,7 +1232,7 @@ async function lay() {
     // মাপার এলাকা পরিষ্কার করে ফলাফল ফেরত দেয়
     M.innerHTML = "";
     return {
-        U, P, cols, f, C, over: false
+        U, P, cols, f, C, over: false, half
     }
 ;
 }
@@ -1184,7 +1242,7 @@ const pages = (L, A) => Array.from({
     length: Math.max(1, Math.ceil(L.cols.length / L.C))
 }
 
-, (_, p) => L.cols.slice(p * L.C, p * L.C + L.C)).map((cs, p) => page(p, cs.map((c) => c.map((i) => `<div class=di data-i="${L.P[i].ui}" draggable="true">${blk(L.P[i].q, L.P[i].n, A, L.P[i].r)}</div>`).join("")), L.f, A, L.C)).join("");
+, (_, p) => L.cols.slice(p * L.C, p * L.C + L.C)).map((cs, p) => page(p, cs.map((c) => c.map((i) => `<div class=di data-i="${L.P[i].ui}" draggable="true">${!L.P[i].r || L.P[i].r.s ? `<button type=button class="no-print dx" title="সেট থেকে সরাও" onclick="delq(${L.P[i].ui})">✕</button>` : ""}${blk(L.P[i].q, L.P[i].n, A, L.P[i].r)}</div>`).join("")), L.f, A, L.C, L.half)).map((h) => L.half ? `<div class=sheet>${h}${h}</div>` : h).join("");
 // ---------- সহায়ক ফাংশন ----------
 // সেটে নির্বাচিত মোট প্রশ্ন সংখ্যা
 const cnt = () => cur.ids.reduce((a, id) => {
@@ -1310,6 +1368,15 @@ const selH = () => `<b>মোট ${bn(cnt())} টি প্রশ্ন নি�
 }
 ).join("");
 // সেট তৈরির পাতা
+// সেট তৈরির বাছাই তালিকার কলাম সংখ্যা (২ বা ৩, ব্রাউজারে সংরক্ষিত)
+const lcN = () => (S.opt && S.opt.lc) || 3;
+function setLc(n) {
+    S.opt = S.opt || {};
+    S.opt.lc = n;
+    save();
+    draw();
+}
+
 function vS() {
     // প্রশ্ন সংখ্যা অনুযায়ী সময় ও পূর্ণমান (অটো চালু থাকলে) নবায়ন করে
     syncAuto();
@@ -1319,13 +1386,13 @@ function vS() {
     const fa = (k, l, flag) => `<div><label>${l} <small id=st_${k} class=mu>${cur[flag] ? "(অটো)" : "(নিজে বদলানো)"}</small></label><div class=fl><input class=s id=f_${k} value="${esc(cur[k])}" oninput="cur.${k}=this.value;cur.${flag}=false;syncAuto()"><button class=sm onclick="autoOn('${flag}')">অটো</button></div></div>`;
     // সেটের তথ্যের ফর্ম ও সেভ/প্রিভিউ বাটন, তার পর ব্যাংক থেকে বাছাই ও নির্বাচিত তালিকা (দুই কলাম)
     return `<div class=card><div class=two>${f("org", "প্রতিষ্ঠানের নাম (শিরোনাম)")}${f("code", "সেট কোড")}${f("name", "সেটের নাম")}${f("exam", "পরীক্ষার নাম")}${f("date", "তারিখ")}${fa("time", "সময়", "autoT")}${fa("marks", "পূর্ণমান", "autoM")}${f("scode", "বিষয় কোড")}${f("sub", "শিরোনামের নিচের লাইন")}<div style="grid-column:1/-1"><label>বিশেষ দ্রষ্টব্য</label><textarea rows=3 oninput="cur.note=this.value">${esc(O("note"))}</textarea></div></div><div class=fl style="margin-top:10px"><button class=pr onclick="saveSet()">সেভ করো</button><button onclick="prev()">প্রিভিউ / প্রিন্ট</button></div></div>
-    <div class=two><div><h3>ব্যাংক থেকে বাছো</h3>${fbar()}<div class=fl style="margin:6px 0"><select id=rc>${chOpts("")}</select><input id=rn type=number min=1 value=3 style="width:70px"><button class=sm onclick="rnd()">র‍্যান্ডম যোগ</button></div><div id=lst style="max-height:60vh;overflow:auto">${lst()}</div></div><div><h3>নির্বাচিত</h3><div id=sel>${selH()}</div></div></div>`;
+    <div class=setgrid><div><div class=fl style="justify-content:space-between"><h3 style="margin:8px 0">ব্যাংক থেকে বাছো</h3><span class=fl>তালিকার কলাম: <button class="sm ${lcN() == 2 ? "pr" : ""}" onclick="setLc(2)">২</button><button class="sm ${lcN() == 3 ? "pr" : ""}" onclick="setLc(3)">৩</button></span></div>${fbar()}<div class=fl style="margin:6px 0"><select id=rc>${chOpts("")}</select><input id=rn type=number min=1 value=3 style="width:70px"><button class=sm onclick="rnd()">র‍্যান্ডম যোগ</button></div><div id=lst class=lstgrid style="--lc:${lcN()}">${lst()}</div></div><div class=selcol><h3 style="margin:8px 0">নির্বাচিত</h3><div id=sel>${selH()}</div></div></div>`;
 }
 
 // প্রিভিউ / প্রিন্ট পাতা
 function vP() {
     // প্রিভিউর নিয়ন্ত্রণ বাটন (ধরন, কলাম, শাফল, ফন্ট, প্রিন্ট) ও পাতার জায়গা
-    return `<div class="no-print card"><div class=fl><button onclick="view='set';draw()">← ফিরে যাও</button>${[["q", "শুধু প্রশ্ন"], ["a", "প্রশ্ন ও উত্তরসহ"], ["b", "দুটোই"]].map((x) => `<button class="${ver == x[0] ? "on" : ""}" onclick="ver='${x[0]}';rp()">${x[1]}</button>`).join("")}<label style="margin:0"><input type=checkbox ${cur.bt ? "checked" : ""} onchange="cur.bt=this.checked;prev()"> বোর্ড ট্যাগ প্রিন্টে</label><button class="${(cur.cc || 3) == 2 ? "on" : ""}" onclick="cur.cc=2;prev()">২ কলাম</button><button class="${(cur.cc || 3) == 3 ? "on" : ""}" onclick="cur.cc=3;prev()">৩ কলাম</button><button onclick="shuf()">🔀 শাফল</button><button onclick="fz(-.5)">A− ফন্ট কমাও</button><button onclick="fz(.5)">A+ ফন্ট বাড়াও</button><button onclick="cur.fs=null;prev()">অটো</button><button class=pr id=pb onclick="window.print()">Print / PDF</button><span id=inf class=mu></span></div><small class=mu>↕ প্রশ্ন টেনে অন্য প্রশ্নের ওপর ছেড়ে দিলে ক্রম বদলাবে। প্রিন্ট বন্ধ থাকলে পাতাটি আলাদা ট্যাবে খুলে চেষ্টা করো।</small></div><div id=print></div>`;
+    return `<div class="no-print card"><div class=fl><button onclick="view='set';draw()">← ফিরে যাও</button>${[["q", "শুধু প্রশ্ন"], ["a", "প্রশ্ন ও উত্তরসহ"], ["b", "দুটোই"]].map((x) => `<button class="${ver == x[0] ? "on" : ""}" onclick="ver='${x[0]}';rp()">${x[1]}</button>`).join("")}<label style="margin:0"><input type=checkbox ${cur.bt ? "checked" : ""} onchange="cur.bt=this.checked;prev()"> বোর্ড ট্যাগ প্রিন্টে</label><button class="${effC() == 1 ? "on" : ""}" onclick="cur.cc=1;prev()">১ কলাম</button><button class="${effC() == 2 ? "on" : ""}" onclick="cur.cc=2;prev()">২ কলাম</button><button class="${effC() == 3 ? "on" : ""}" ${cur.dual ? "disabled" : ""} onclick="cur.cc=3;prev()">৩ কলাম</button><label style="margin:0"><input type=checkbox ${cur.dual ? "checked" : ""} onchange="cur.dual=this.checked;prev()"> ২ কপি (ল্যান্ডস্কেপ, ১ পাতায় ২ জন)</label><button onclick="shuf()">🔀 শাফল</button><button onclick="fz(-.5)">A− ফন্ট কমাও</button><button onclick="fz(.5)">A+ ফন্ট বাড়াও</button><button onclick="cur.fs=null;prev()">অটো</button><button class=pr id=pb onclick="window.print()">Print / PDF</button><span id=inf class=mu></span></div><small class=mu>↕ প্রশ্ন টেনে অন্য প্রশ্নের ওপর ছেড়ে দিলে ক্রম বদলাবে। প্রিন্ট বন্ধ থাকলে পাতাটি আলাদা ট্যাবে খুলে চেষ্টা করো।</small></div><div id=print></div>`;
 }
 
 // বর্তমান ভিউ অনুযায়ী পুরো পাতা আঁকে
@@ -1856,14 +1923,42 @@ function fz(d) {
 function draw0() {
     if (!last) return;
     const pc = Math.ceil(last.cols.length / last.C);
+    // ২ কপি মোডে প্রিন্টের কাগজ ল্যান্ডস্কেপ হয়
+    let st = document.getElementById("pgstyle");
+    if (!st) {
+        st = document.createElement("style");
+        st.id = "pgstyle";
+        document.head.appendChild(st);
+    }
+    st.textContent = last.half ? "@page { size: A4 landscape; margin: 0 }" : "@page { size: A4; margin: 0 }";
     $("#print").innerHTML = ver == "b" ? pages(last, 0) + pages(last, 1) : pages(last, ver == "a" ? 1 : 0);
     document.querySelectorAll(".nav button").forEach((b) => b.blur());
     const i = $("#inf");
-    if (i) i.textContent = `${bn(pc)} পেজ, ফন্ট ${bn(last.f)}pt${cur.fs ? " (ম্যানুয়াল)" : " (অটো)"}${last.over ? " ⚠ প্রশ্ন বেশি লম্বা, ছবি/উদ্দীপক কমাও" : ""}`;
+    if (i) i.textContent = `${bn(pc)} ${last.half ? "শিট (প্রতিটিতে ২ কপি, ল্যান্ডস্কেপ)" : "পেজ"}, ফন্ট ${bn(last.f)}pt${cur.fs ? " (ম্যানুয়াল)" : " (অটো)"}${last.over ? " ⚠ প্রশ্ন বেশি লম্বা, ছবি/উদ্দীপক কমাও" : ""}`;
     document.querySelectorAll(".no-print .fl button").forEach((b) => {
         if (["q", "a", "b"].some((v) => b.getAttribute("onclick") == "ver='" + v + "';rp()")) b.classList.toggle("on", b.getAttribute("onclick") == "ver='" + ver + "';rp()");
     }
     );
+}
+
+// ---------- প্রিভিউ থেকে প্রশ্ন সরানো ----------
+// i = last.U-এর সূচক (সংখ্যা); শুধু সেট থেকে সরায়, প্রশ্নব্যাংক থেকে মুছে না
+function delq(i) {
+    const u = last && last.U[+i];
+    if (!u) return;
+    const g = u.q.type == "group";
+    if (!confirm(g ? "এই উদ্দীপক ও এর সব উপপ্রশ্ন সেট থেকে সরাবে? (প্রশ্নব্যাংক থেকে মুছবে না)" : "এই প্রশ্নটি সেট থেকে সরাবে? (প্রশ্নব্যাংক থেকে মুছবে না)")) return;
+    const k = cur.ids.indexOf(u.q.id);
+    if (k < 0) return;
+    cur.ids.splice(k, 1);
+    // সব প্রশ্ন সরে গেলে সেট তৈরির পাতায় ফেরে
+    if (!cur.ids.length) {
+        view = "set";
+        draw();
+        return;
+    }
+    const y = scrollY;
+    prev().then(() => scrollTo(0, y));
 }
 
 // ---------- টেনে ক্রম বদল (ড্র্যাগ) ----------
@@ -2322,7 +2417,7 @@ async function load() {
         }
         ).note, cc: (x.meta || {
         }
-        ).cc, ids: m[x.id] || []
+        ).cc, dual: (x.meta || {}).dual, ids: m[x.id] || []
     }
     ));
 }
@@ -2386,7 +2481,7 @@ async function persistQ(q) {
 async function persistSet(s) {
     let r = await sb.from("sets").upsert({
         id: s.id, code: s.code, name: s.name, exam: s.exam || "", exam_date: s.date || "", exam_time: s.time || "", marks: s.marks || "", board_tag: !!s.bt, font_size: s.fs || null, meta: {
-            org: s.org, sub: s.sub, scode: s.scode, note: s.note, cc: s.cc
+            org: s.org, sub: s.sub, scode: s.scode, note: s.note, cc: s.cc, dual: s.dual
         }
     }
     );
